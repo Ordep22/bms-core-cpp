@@ -1,8 +1,13 @@
 #pragma once
 
+// Types.hpp fica LEVE de propósito: só <cstdint>.
+// <fstream>, <string>, <memory> e <optional> NÃO entram aqui: este header é
+// incluído por TODO o core, e o Req. 7 proíbe std::string / iostream no core.
+// (Arquivo e string são da camada platform_desktop.)
 #include <cstdint>
 
 namespace bms {
+
     // Modos de operação do sistema
     enum class SystemState : uint8_t {
         Boot = 0,
@@ -43,11 +48,44 @@ namespace bms {
 
     // Regra: UM campo por condição usada no SafetyMonitor::evaluate().
     struct SafetyThresholds {
-    float max_voltage_v{4.2f};        // sobretensão:   V > max_voltage_v
-    float min_voltage_v{2.8f};        // subtensão:     V < min_voltage_v
-    float max_current_a{30.0f};       // sobrecorrente: |I| > max_current_a (D1)
-    float max_temperature_c{60.0f};   // Tmax do detector térmico
-    float max_dtemp_c_per_s{1.0f};    // θ crítico, em °C/s
-    // TODO: valor PROVISÓRIO. Trocar pelo θ do CONOPS (2.7.1).
-};
+        float max_voltage_v{4.2f};        // sobretensão:   V > max_voltage_v
+        float min_voltage_v{2.8f};        // subtensão:     V < min_voltage_v
+        float max_current_a{30.0f};       // sobrecorrente: |I| > max_current_a (D1)
+        float max_temperature_c{60.0f};   // Tmax do detector térmico
+        float max_dtemp_c_per_s{1.0f};    // θ crítico, em °C/s
+        // TODO: valor PROVISÓRIO. Trocar pelo θ do CONOPS (2.7.1).
+    };
+
+    // Perfis sintéticos de anomalia (Req. 1): degrau de temperatura, rampa
+    // de dT/dt, violação de tensão e violação de corrente. Cada perfil liga
+    // e desliga de forma independente.
+    //
+    // Unidades: instantes em ms (uint32_t), a MESMA unidade e o MESMO tipo de
+    // BatteryTelemetry::timestamp_ms. Comparar instante com instante é exato,
+    // sem conversão e sem arredondamento de float nas bordas das janelas.
+    // Valores em float, como a telemetria.
+    struct AnomalyProfileConfig {
+        // Degrau de temperatura a partir de temp_step_start_ms
+        bool     enable_temp_step{false};
+        uint32_t temp_step_start_ms{0};
+        float    temp_step_delta_c{0.0f};
+
+        // Rampa contínua de dT/dt a partir de ramp_start_ms
+        bool     enable_dt_ramp{false};
+        uint32_t ramp_start_ms{0};
+        float    ramp_rate_c_per_s{0.0f};
+
+        // Violação de tensão na janela [v_viol_start_ms, v_viol_end_ms]
+        bool     enable_voltage_violation{false};
+        uint32_t v_viol_start_ms{0};
+        uint32_t v_viol_end_ms{0};
+        float    forced_voltage_v{0.0f};
+
+        // Violação de corrente na janela [i_viol_start_ms, i_viol_end_ms]
+        bool     enable_current_violation{false};
+        uint32_t i_viol_start_ms{0};
+        uint32_t i_viol_end_ms{0};
+        float    forced_current_a{0.0f};
+    };
+
 }  // namespace bms
