@@ -39,7 +39,7 @@ find_package(GTest REQUIRED)
 #  build/libbms_core.a e build/bms_app a partir deles.)
 set(SOURCES
         src/main.cpp
-        include/bms/MovingAverageFilter.hpp
+
 )
 
 # Só os .cpp. Headers (.hpp) não entram aqui: o compilador os acha pelo
@@ -60,9 +60,7 @@ set(LIB
         src/CoreController.cpp
         src/States.cpp
         src/SafetyMonitor.cpp
-        src/EstimatorModels.cpp   # TODO: core ou plataforma?
-        src/DataInjector.cpp
-        src/AuditLogger.cpp       # TODO: core ou plataforma?
+        src/AnomalyInjector.cpp
 )
 
 add_executable(bms_app ${SOURCES})
