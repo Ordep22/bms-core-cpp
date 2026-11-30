@@ -46,7 +46,7 @@ private:
     //Controla o recebimento da amostra anterior.
     bool hasPrevious_{false};
 
-}
+};
 
 
 

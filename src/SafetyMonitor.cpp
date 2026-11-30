@@ -115,10 +115,10 @@ bool SafetyMonitor::isThermalRunaway(const BatteryTelemetry& sample) const
     //          false (sem dividir por zero; teste 10).
         if (sample.timestamp_ms > previous_.timestamp_ms)
         {
-            timeInterval_ms = previous_.timestamp_ms - sample.timestamp_ms;
+            timeInterval_ms = sample.timestamp_ms - previous_.timestamp_ms;
             dtemp_c_per_s = ((sample.temperature_c - previous_.temperature_c)/timeInterval_ms)*1000.0f;
 
-            if ((sample.temperature_c > threshold_.max_dtemp_c_per_s) && (dtemp_c_per_s > threshold_.max_dtemp_c_per_s))
+            if ((sample.temperature_c > threshold_.max_temperature_c) && (dtemp_c_per_s > threshold_.max_dtemp_c_per_s))
             {
                 return true;
             }
