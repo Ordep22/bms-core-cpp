@@ -1,8 +1,8 @@
 #pragma once
-#include "bms\IState.hpp"
-#include "bms\SafetyMonitor.hpp"
-#include "bms\States.hpp"
-#include "bms\Types.hpp"
+#include "bms/IState.hpp"
+#include "bms/SafetyMonitor.hpp"
+#include "bms/States.hpp"
+#include "bms/Types.hpp"
 
 namespace bms{
 
@@ -59,7 +59,7 @@ class CoreController
         BootState  boot_{};
         NominalState nominal_{};
         FailsafeState failsafe_{};
-        IState* currente_{&boot_};
+        IState* current_{&boot_};
         bool characterization_{false};
 };
 }//namespace bms
