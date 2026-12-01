@@ -180,7 +180,7 @@ Critério para entrar nesta lista: a limitação é conhecida, tem efeito explic
 ## Pendências
  
 - [ ] Definir o valor de θ (CONOPS 2.7.1) e restaurar `max_temperature_c` em `SafetyThresholds`.
-- [ ] Remover o `class SafetyMonitor {};` global de `src/SafetyMonitor.cpp` ao implementar.
+- [ ] Remover o `class SafetyMonitor {};` global de `../platform_desktop/src/SafetyMonitor.cpp` ao implementar.
 - [ ] Atualizar diagramas: enum `SafetyEvent`, estado interno do `SafetyMonitor`, nome `BatteryTelemetry`, seta `CoreController → IDataSource`.
 - [ ] Reconciliar `IState` do repositório (`process(ctx, telemetry)`) com o do demo (`handleEvent(ctx, SafetyEvent)`) na promoção do demo (20 a 22/11).
  

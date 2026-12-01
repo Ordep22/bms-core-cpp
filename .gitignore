@@ -2,7 +2,7 @@
 build/
 bin/
 lib/
-src/state_demo
+platform_desktop/src/state_demo
 *.o
 *.a
 *.so

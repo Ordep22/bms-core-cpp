@@ -7,92 +7,72 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 
 enable_testing()
 
-# Avisos de compilação rigorosos
 if(MSVC)
     add_compile_options(/W4)
 else()
     add_compile_options(-Wall -Wextra -Wpedantic)
 endif()
 
-# ====================================================================
-# CONFIGURAÇÃO DO GOOGLE TEST LOCAL (Substitui o FetchContent)
-# ====================================================================
-# Se você usa Apple Silicon (M1/M2/M3) com Homebrew, descomente a linha abaixo:
-# list(APPEND CMAKE_PREFIX_PATH "/opt/homebrew")
+# --------------------------------------------------------------------
+# GoogleTest: instalação local se existir, senão baixa via FetchContent.
+# Para usar uma cópia local: cmake -S . -B build -DGTEST_PREFIX=/caminho
+# --------------------------------------------------------------------
+set(GTEST_PREFIX "" CACHE PATH "Prefixo de instalação local do GoogleTest")
+if(GTEST_PREFIX)
+    list(APPEND CMAKE_PREFIX_PATH "${GTEST_PREFIX}")
+endif()
 
-# Se você usa Mac Intel com Homebrew, descomente a linha abaixo:
-list(APPEND CMAKE_PREFIX_PATH "/Users/pedropereira/Documents/Work/googletest")
-# TODO (entrega): esse caminho só existe no seu Mac. Antes de entregar,
-# trocar pela condicional: find_package primeiro, FetchContent como reserva.
+find_package(GTest QUIET)
+if(NOT GTest_FOUND)
+    message(STATUS "GoogleTest não encontrado no sistema; usando FetchContent")
+    include(FetchContent)
+    FetchContent_Declare(
+            googletest
+            URL https://github.com/google/googletest/archive/refs/tags/v1.14.0.zip
+    )
+    set(gtest_force_shared_crt ON CACHE BOOL "" FORCE)
+    FetchContent_MakeAvailable(googletest)
+    if(NOT TARGET GTest::gtest_main)
+        add_library(GTest::gtest_main ALIAS gtest_main)
+    endif()
+endif()
 
-# Procura o Google Test instalado no sistema operacional
-find_package(GTest REQUIRED)
-# ====================================================================
-
-# ====================================================================
-# CÓDIGO-FONTE
-# ====================================================================
-# Regra: o executável (bms_app) só recebe o main.cpp.
-# Tudo que é lógica fica na biblioteca (bms_core), para que a aplicação
-# E os testes usem o MESMO código, compilado uma vez só.
-# (bms_core e bms_app são NOMES DE ALVOS, não arquivos. O CMake gera
-#  build/libbms_core.a e build/bms_app a partir deles.)
-set(SOURCES
-        src/main.cpp
-
-)
-
-# Só os .cpp. Headers (.hpp) não entram aqui: o compilador os acha pelo
-# include/ (ver [2]). Templates (MovingAverageFilter, RingBufferEventSink)
-# e interfaces (IClock, IDataSource...) ficam só em .hpp.
-#
-# [5] Cada arquivo abaixo precisa ser do core. Pergunta de controle:
-#     ele depende de arquivo, terminal ou relógio do sistema operacional?
-#     Se sim, é plataforma (platform_desktop), não core.
-#       - AuditLogger.cpp:    gravar em arquivo é plataforma (FileEventWriter).
-#                             O core só deposita eventos no buffer.
-#       - EstimatorModels.cpp: ProfileEstimateModel lê arquivo (load(path)).
-#                             Core ou plataforma?
-#       - DataInjector.cpp:   AnomalyInjector está no diagrama do núcleo.
-#                             Parece certo.
-#     Se o core incluir <fstream> ou <iostream>, viola o Req. 7.
-set(LIB
+# --------------------------------------------------------------------
+# bms_core: lógica independente de plataforma (sem <fstream>/<iostream>)
+# --------------------------------------------------------------------
+set(CORE_SOURCES
         src/CoreController.cpp
         src/States.cpp
         src/SafetyMonitor.cpp
         src/AnomalyInjector.cpp
 )
 
-add_executable(bms_app ${SOURCES})
-
-# [3] STATIC declarado de forma explícita. Sem a palavra, o tipo depende
-#     da variável global BUILD_SHARED_LIBS e pode mudar sem aviso.
-#     STATIC = os .cpp viram um arquivo .a que é "colado" em quem usa.
-add_library(bms_core STATIC ${LIB})
-
-
-# [2] O include/ pertence à BIBLIOTECA, em modo PUBLIC:
-#       PRIVATE   = só para compilar a própria biblioteca
-#       INTERFACE = só para quem usa a biblioteca
-#       PUBLIC    = os dois (é o nosso caso: a biblioteca compila com os
-#                   headers E quem a usa também precisa deles)
-#     Quem ligar com bms_core herda esse include automaticamente. Por isso
-#     a linha antiga target_include_directories(bms_app ...) foi removida.
+add_library(bms_core STATIC ${CORE_SOURCES})
 target_include_directories(bms_core PUBLIC include)
 
-
-# [4] Flags de tempo real (Req. 8 ii) só no core, e PRIVATE de propósito:
-#     PRIVATE = valem só para compilar o bms_core. Se fossem PUBLIC, o
-#     test_bms herdaria -fno-exceptions e o GoogleTest (cujas macros usam
-#     try/catch) deixaria de compilar.
-#     O if(NOT MSVC) existe porque essas flags são de GCC/Clang; o MSVC
-#     usa outras (/EHs-c- e /GR-).
+# Flags de tempo real só no core e PRIVATE, para o GoogleTest não herdá-las
 if(NOT MSVC)
     target_compile_options(bms_core PRIVATE -fno-exceptions -fno-rtti)
 endif()
 
-# [1] O bms_app precisa conhecer a biblioteca, senão o link falha com
-#     "undefined reference". É o mesmo comando que você já usou com o
-#     gtest_main. PRIVATE porque ninguém depende do bms_app.
-target_link_libraries(bms_app PRIVATE bms_core)
+# --------------------------------------------------------------------
+# bms_platform_desktop: CSV, CLI, arquivos, relógio
+# --------------------------------------------------------------------
+set(PLATFORM_SOURCES
+        platform_desktop/src/CsvDataSource.cpp
+)
+
+add_library(bms_platform_desktop STATIC ${PLATFORM_SOURCES})
+target_include_directories(bms_platform_desktop PUBLIC platform_desktop/include)
+target_link_libraries(bms_platform_desktop PUBLIC bms_core)
+
+# --------------------------------------------------------------------
+# Executável e testes
+# --------------------------------------------------------------------
+add_executable(bms_app
+        platform_desktop/src/main.cpp
+        platform_desktop/src/FileEventWriter.cpp
+)
+target_link_libraries(bms_app PRIVATE bms_core bms_platform_desktop)
+
 add_subdirectory(test_bms)
