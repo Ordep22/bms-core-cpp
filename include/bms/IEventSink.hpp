@@ -1,0 +1,37 @@
+#pragma once
+
+#include <cstdint>
+#include "bms/Types.hpp"
+
+
+namespace bms {
+
+    enum class EventKind : std::uint8_t {
+        StateTransition,
+        SafetyViolation,
+        RearmAccepted,
+        RearmRejected,
+    };
+
+    // Registro de auditoria: tamanho fixo, sem ponteiros nem std::string,
+    // para caber num buffer circular sem alocação (Req. 5 e 8).
+    //   StateTransition : fromState -> toState
+    //   SafetyViolation : estado em que o evento chegou (from == to) e o
+    //                     SafetyEvent em safetyEvent
+    //   RearmAccepted   : Failsafe -> Boot
+    //   RearmRejected   : estado atual (from == to)
+    struct EventRecord {
+        std::uint32_t timestamp_ms{0};
+        EventKind kind{EventKind::StateTransition};
+        SystemState fromState{SystemState::Boot};
+        SystemState toState{SystemState::Boot};
+        SafetyEvent safetyEvent{SafetyEvent::None};
+    };
+
+    class IEventSink {
+    public:
+        virtual ~IEventSink() = default;
+        virtual bool push(const EventRecord& record) = 0;
+    };
+
+}
