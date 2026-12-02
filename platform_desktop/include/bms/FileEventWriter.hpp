@@ -17,7 +17,9 @@ namespace bms {
     //
     // Uma linha por evento, na ordem em que saem do buffer (a mais antiga
     // primeiro):
-    //   t=1000000ms | SafetyViolation | Nominal -> Nominal | OverCurrent
+    // O instante sai em SEGUNDOS com 3 casas, igual à coluna Time do CSV, para
+    // conferir na mão (o core trabalha em ms; a conversão é só de exibição).
+    //   t=1005.844s | SafetyViolation | Nominal -> Nominal | OverCurrent | V=4.14526 I=45 T=7.63701
     class FileEventWriter {
     public:
         explicit FileEventWriter(std::string path);
@@ -45,6 +47,10 @@ namespace bms {
             out_.flush();
             return written;
         }
+
+        // Linha de comentário no arquivo (prefixo "# "): origem dos dados,
+        // injeções ativas etc.
+        void writeNote(const std::string& text);
 
         // Registra no arquivo que o buffer sobrescreveu 'lost' registros.
         void writeLostSummary(std::size_t lost);

@@ -1,5 +1,6 @@
 #include "bms/FileEventWriter.hpp"
 
+#include <iomanip>
 #include <utility>  // std::move
 
 namespace bms {
@@ -37,6 +38,13 @@ const char* toText(SafetyEvent event) {
     return "?";
 }
 
+// ms -> "segundos.milissegundos" só com inteiros (1005844 -> "1005.844s").
+void writeSeconds(std::ostream& os, std::uint32_t ms) {
+    os << (ms / 1000) << '.'
+       << std::setw(3) << std::setfill('0') << (ms % 1000) << 's'
+       << std::setfill(' ');
+}
+
 }  // namespace
 
 FileEventWriter::FileEventWriter(std::string path) : path_(std::move(path)) {}
@@ -46,7 +54,8 @@ bool FileEventWriter::open() {
     if (!out_.is_open()) {
         return false;
     }
-    out_ << "# t | tipo | de -> para | evento\n";
+    out_ << "# t[s] | tipo | de -> para | evento | amostra avaliada (SafetyViolation): V[V] I[A] T[C]\n"
+         << "# t = coluna Time do CSV (segundos). V, I e T em float: ~7 digitos significativos.\n";
     return static_cast<bool>(out_);
 }
 
@@ -58,11 +67,24 @@ bool FileEventWriter::write(const EventRecord& record) {
     if (!out_.is_open()) {
         return false;
     }
-    out_ << "t=" << record.timestamp_ms << "ms | "
-         << toText(record.kind) << " | "
+    out_ << "t=";
+    writeSeconds(out_, record.timestamp_ms);
+    out_ << " | " << toText(record.kind) << " | "
          << toText(record.fromState) << " -> " << toText(record.toState) << " | "
-         << toText(record.safetyEvent) << '\n';
+         << toText(record.safetyEvent);
+    if (record.kind == EventKind::SafetyViolation) {
+        out_ << " | V=" << record.voltage_v
+             << " I=" << record.current_a
+             << " T=" << record.temperature_c;
+    }
+    out_ << '\n';
     return static_cast<bool>(out_);
+}
+
+void FileEventWriter::writeNote(const std::string& text) {
+    if (out_.is_open()) {
+        out_ << "# " << text << '\n';
+    }
 }
 
 void FileEventWriter::writeLostSummary(std::size_t lost) {
