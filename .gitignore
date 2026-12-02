@@ -23,6 +23,7 @@ audit_blackbox.txt
 .$*.bkp
 
 # Test
-Testing/build-release/
+Testing/
 cmake-build-*/
 teste.txt
+build-release/
