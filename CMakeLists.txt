@@ -45,6 +45,7 @@ set(CORE_SOURCES
         src/States.cpp
         src/SafetyMonitor.cpp
         src/AnomalyInjector.cpp
+        src/ProfileEstimateModel.cpp
 )
 
 add_library(bms_core STATIC ${CORE_SOURCES})
@@ -60,6 +61,7 @@ endif()
 # --------------------------------------------------------------------
 set(PLATFORM_SOURCES
         platform_desktop/src/CsvDataSource.cpp
+        platform_desktop/src/FileEventWriter.cpp
 )
 
 add_library(bms_platform_desktop STATIC ${PLATFORM_SOURCES})
@@ -69,10 +71,12 @@ target_link_libraries(bms_platform_desktop PUBLIC bms_core)
 # --------------------------------------------------------------------
 # Executável e testes
 # --------------------------------------------------------------------
-add_executable(bms_app
-        platform_desktop/src/main.cpp
-        platform_desktop/src/FileEventWriter.cpp
-)
+add_executable(bms_app platform_desktop/src/main.cpp)
 target_link_libraries(bms_app PRIVATE bms_core bms_platform_desktop)
+
+# Req. 8: contador de new e medição de tempo do tick() (compile em Release)
+add_executable(bms_bench platform_desktop/src/bench_tick.cpp)
+target_link_libraries(bms_bench PRIVATE bms_core)
+add_test(NAME rt_zero_alloc COMMAND bms_bench 100000)
 
 add_subdirectory(test_bms)
