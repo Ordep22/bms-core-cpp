@@ -10,11 +10,13 @@
 #include <vector>
 
 #include "bms/CoreController.hpp"
+#include "bms/ProfileEstimateModel.hpp"
 #include "bms/ManualClock.hpp"
 #include "bms/RingBufferEventSink.hpp"
 
 using bms::BatteryTelemetry;
 using bms::CoreController;
+using bms::ProfileEstimateModel;
 using bms::EventKind;
 using bms::EventRecord;
 using bms::ManualClock;
@@ -51,12 +53,13 @@ std::vector<EventRecord> drain(RingBufferEventSink<16>& ring) {
 struct Fixture : ::testing::Test {
     RingBufferEventSink<16> ring;
     ManualClock clock;
+    ProfileEstimateModel model;
 };
 
 }  // namespace
 
 TEST_F(Fixture, FirstNominalSampleLogsBootToNominal) {
-    CoreController c(ring, clock);
+    CoreController c(ring, clock, model);
     c.start();
     clock.set(100);
     c.tick(nominalSample(100));
@@ -70,7 +73,7 @@ TEST_F(Fixture, FirstNominalSampleLogsBootToNominal) {
 }
 
 TEST_F(Fixture, ViolationLogsViolationThenTransition) {
-    CoreController c(ring, clock);
+    CoreController c(ring, clock, model);
     c.start();
     c.tick(nominalSample(0));
     clock.set(500);
@@ -89,7 +92,7 @@ TEST_F(Fixture, ViolationLogsViolationThenTransition) {
 }
 
 TEST_F(Fixture, ViolationRecordCarriesTheEvaluatedSample) {
-    CoreController c(ring, clock);
+    CoreController c(ring, clock, model);
     c.start();
     c.tick(nominalSample(0));
     BatteryTelemetry s = overCurrentSample(500);
@@ -107,7 +110,7 @@ TEST_F(Fixture, ViolationRecordCarriesTheEvaluatedSample) {
 }
 
 TEST_F(Fixture, FailsafeIgnoresAndDoesNotLogFurtherViolations) {
-    CoreController c(ring, clock);
+    CoreController c(ring, clock, model);
     c.start();
     c.tick(nominalSample(0));
     c.tick(overCurrentSample(10));
@@ -121,7 +124,7 @@ TEST_F(Fixture, FailsafeIgnoresAndDoesNotLogFurtherViolations) {
 }
 
 TEST_F(Fixture, RearmRejectedIsLogged) {
-    CoreController c(ring, clock);
+    CoreController c(ring, clock, model);
     c.start();
     EXPECT_FALSE(c.requestRearm());  // em Boot
 
@@ -132,7 +135,7 @@ TEST_F(Fixture, RearmRejectedIsLogged) {
 }
 
 TEST_F(Fixture, RearmAcceptedLogsRearmThenTransitionToBoot) {
-    CoreController c(ring, clock);
+    CoreController c(ring, clock, model);
     c.start();
     c.tick(nominalSample(0));
     c.tick(overCurrentSample(10));
@@ -153,7 +156,7 @@ TEST_F(Fixture, RearmAcceptedLogsRearmThenTransitionToBoot) {
 }
 
 TEST_F(Fixture, LateTickLogsDeadlineViolationAndGoesToFailsafe) {
-    CoreController c(ring, clock, 100);
+    CoreController c(ring, clock, model, 100);
     c.start();
     clock.set(0);
     c.tick(nominalSample(0));
@@ -172,7 +175,7 @@ TEST_F(Fixture, LateTickLogsDeadlineViolationAndGoesToFailsafe) {
 }
 
 TEST_F(Fixture, DeadlineExactlyAtLimitIsAllowed) {
-    CoreController c(ring, clock, 100);
+    CoreController c(ring, clock, model, 100);
     c.start();
     clock.set(0);
     c.tick(nominalSample(0));
@@ -182,7 +185,7 @@ TEST_F(Fixture, DeadlineExactlyAtLimitIsAllowed) {
 }
 
 TEST_F(Fixture, DeadlineDisabledWhenZero) {
-    CoreController c(ring, clock, 0);
+    CoreController c(ring, clock, model, 0);
     c.start();
     clock.set(0);
     c.tick(nominalSample(0));
@@ -192,7 +195,7 @@ TEST_F(Fixture, DeadlineDisabledWhenZero) {
 }
 
 TEST_F(Fixture, ClockGoingBackwardsIsNotADeadlineViolation) {
-    CoreController c(ring, clock, 100);
+    CoreController c(ring, clock, model, 100);
     c.start();
     clock.set(5000);
     c.tick(nominalSample(5000));
