@@ -16,8 +16,10 @@ namespace bms {
     // Registro de auditoria: tamanho fixo, sem ponteiros nem std::string,
     // para caber num buffer circular sem alocação (Req. 5 e 8).
     //   StateTransition : fromState -> toState
-    //   SafetyViolation : estado em que o evento chegou (from == to) e o
-    //                     SafetyEvent em safetyEvent
+    //   SafetyViolation : estado em que o evento chegou (from == to), o
+    //                     SafetyEvent em safetyEvent e os valores da amostra
+    //                     avaliada (voltage_v, current_a, temperature_c), para
+    //                     conferir o evento contra o dado de entrada
     //   RearmAccepted   : Failsafe -> Boot
     //   RearmRejected   : estado atual (from == to)
     struct EventRecord {
@@ -26,6 +28,9 @@ namespace bms {
         SystemState fromState{SystemState::Boot};
         SystemState toState{SystemState::Boot};
         SafetyEvent safetyEvent{SafetyEvent::None};
+        float voltage_v{0.0f};       // só preenchidos em SafetyViolation
+        float current_a{0.0f};
+        float temperature_c{0.0f};
     };
 
     class IEventSink {
