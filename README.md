@@ -35,6 +35,8 @@ cmake --build build
 ctest --test-dir build
 ```
 
+A suíte tem 84 testes GoogleTest, mais o teste `rt_zero_alloc` (zero alocações em `tick()`).
+
 GoogleTest: se estiver instalado, o CMake o usa; senão, baixa via `FetchContent` (precisa de internet). Para usar uma cópia local: `cmake -S . -B build -DGTEST_PREFIX=/caminho`.
 
 ## Executar
@@ -70,13 +72,24 @@ cmake --build build-release
 ./build-release/bms_bench          # 10^6 ciclos por cenário (padrão)
 ```
 
-O programa substitui o `operator new` global por uma versão que conta chamadas, executa `tick()` em dois cenários (nominal; sobrecorrentes periódicas seguidas de rearme) e informa alocações, média, P99,9 e máximo. Devolve código 1 se houver qualquer alocação. Cada medida inclui cerca de 30 ns de sobrecusto da leitura do relógio, que o programa também imprime. O máximo reflete interrupções do sistema operacional; o P99,9 é a medida representativa.
+O programa substitui o `operator new` global por uma versão que conta chamadas, executa `tick()` em dois cenários (nominal; sobrecorrentes periódicas seguidas de rearme) e informa alocações, média, P99,9 e máximo. Devolve código 1 se houver qualquer alocação. Cada medida inclui cerca de 50 ns de sobrecusto da leitura do relógio, que o programa também imprime. O máximo reflete interrupções do sistema operacional; o P99,9 é a medida representativa.
 
-Resultados da execução de referência:
+Resultados da execução de referência (Release, Intel Core i5-7360U @ 2,30 GHz, macOS):
 
 ```
-(colar aqui a saída de ./build-release/bms_bench e o modelo do processador)
+Req. 8: tick() em 1000000 ciclos por cenario
+Sobrecusto de ler o relogio 2x: 49.9 ns (esta dentro de cada medida)
+nominal  | ciclos=1000000 | new=0 | media=56.7 ns | P99.9=86 ns | max=61644 ns | eventos perdidos no buffer=0
+eventos  | ciclos=1000000 | new=0 | media=55.8 ns | P99.9=89 ns | max=40338 ns | eventos perdidos no buffer=4936
+Alocacoes dentro do laco: 0
 ```
+
+Nos dois cenários não houve nenhuma chamada a `operator new` em 10^6 ciclos. A média e o P99,9 ficaram na faixa de dezenas de nanossegundos, já incluindo o sobrecusto de leitura do relógio. O máximo (dezenas de microssegundos) reflete interrupções do sistema operacional, não o custo do `tick()`. No cenário `eventos`, os 4936 eventos perdidos são esperados: o bench não esvazia o buffer circular, que sobrescreve o registro mais antigo (limitação L9 do registro de decisões). Esta é uma pré-caracterização em desktop, sem valor de WCET e sem transferência ao hardware-alvo.
+
+## Relatório
+
+O relatório da disciplina está em [`Docs/relatorio/Relatorio_SmartBMS-RT.pdf`](Docs/docs/NÚCLEO_ORIENTADO_A_OBJETOS_PARA_GESTÃO_E_DIAGNÓSTICO_DE_BATERIAS_COM_INJEÇÃO_DE_PERFIS_EXPERIMENTAIS.pdf). Os diagramas UML estão em `Docs/diagramas/`.
+
 
 ## Estrutura
 
